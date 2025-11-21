@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Kündigungs-Fuchs</title>
+    
+    <!-- 引入 Inter 字体，显得更现代 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #3B82F6; /* 亮眼科技蓝 */
+            --primary-dark: #2563EB;
+            --bg: #F3F4F6;
+            --surface: #FFFFFF;
+            --text-main: #111827;
+            --text-sub: #6B7280;
+            --border: #E5E7EB;
+            --success: #10B981;
+            --danger: #EF4444;
+            --radius: 16px;
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0; padding: 0;
+            height: 100vh;
+            overflow: hidden; /* 防止整体滚动，内容区内部滚动 */
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- 顶部导航 --- */
+        header {
+            background: var(--surface);
+            padding: 15px 20px;
+            padding-top: calc(15px + env(safe-area-inset-top)); /* 适配刘海屏 */
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            z-index: 50;
+        }
+        .brand { font-weight: 800; font-size: 1.2rem; color: var(--text-main); letter-spacing: -0.5px; }
+        .brand span { color: var(--primary); }
+        
+        /* 进度条 */
+        .progress-container {
+            height: 4px;
+            background: #E5E7EB;
+            width: 100%;
+            position: relative;
+        }
+        .progress-bar {
+            height: 100%;
+            background: var(--primary);
+            width: 25%;
+            transition: width 0.5s ease-in-out;
+        }
+
+        /* --- 主要内容区 (卡片切换) --- */
+        main {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .step-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            padding: 20px;
+            overflow-y: auto;
+            padding-bottom: 100px; /* 底部按钮空间 */
+            opacity: 0;
+            transform: translateX(20px);
+            pointer-events: none;
+            transition: var(--transition);
+        }
+
+        .step-container.active {
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: auto;
+        }
+        
+        /* 离开时的动画 */
+        .step-container.prev {
+            transform: translateX(-20px);
+            opacity: 0;
+        }
+
+        h2 { font-size: 1.5rem; margin-bottom: 10px; line-height: 1.2; }
+        p.subtitle { color: var(--text-sub); margin-top: 0; margin-bottom: 25px; font-size: 0.95rem; }
+
+        /* --- 表单组件 --- */
+        .grid-select {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        .option-card {
+            background: var(--surface);
+            border: 2px solid var(--surface); /* 默认无边框颜色 */
+            border-radius: var(--radius);
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            transition: var(--transition);
+        }
+        .option-card .icon { font-size: 2rem; margin-bottom: 10px; display: block; }
+        .option-card .label { font-weight: 600; font-size: 0.9rem; }
+        
+        .option-card.selected {
+            border-color: var(--primary);
+            background: #EFF6FF;
+            transform: translateY(-2px);
+        }
+
+        .input-group { margin-bottom: 20px; }
+        label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 0.9rem; }
+        input, select, textarea {
+            width: 100%; padding: 14px;
+            border: 1px solid var(--border); border-radius: 12px;
+            font-size: 16px; background: var(--surface);
+            transition: border 0.2s;
+            font-family: inherit;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none; border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+        }
+
+        /* --- 签名板 --- */
+        .sig-wrapper {
+            background: white;
+            border-radius: var(--radius);
+            border: 2px dashed var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+        canvas { width: 100%; height: 180px; display: block; cursor: crosshair; }
+        .sig-hint {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: #E5E7EB; font-weight: 700; font-size: 1.5rem; pointer-events: none;
+        }
+        .clear-btn {
+            position: absolute; bottom: 10px; right: 10px;
+            font-size: 0.8rem; color: var(--text-sub);
+            background: #F3F4F6; padding: 4px 10px; border-radius: 6px;
+            cursor: pointer;
+        }
+
+        /* --- 底部浮动按钮 --- */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: var(--surface);
+            padding: 15px 20px;
+            padding-bottom: calc(15px + env(safe-area-inset-bottom));
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 16px;
+            border-radius: 14px;
+            border: none;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+        .btn-secondary { background: #F3F4F6; color: var(--text-main); }
+        .btn-ghost { background: transparent; color: var(--text-sub); flex: 0 0 auto;}
+
+        /* --- 打印专用样式 (生成PDF时) --- */
+        #print-content { display: none; }
+        @media print {
+            body > * { display: none !important; }
+            #print-content { 
+                display: block !important; 
+                position: absolute; top: 0; left: 0; width: 100%;
+                padding: 40px; font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.5;
+            }
+        }
+        
+        /* 动画工具类 */
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- 顶部 -->
+    <header>
+        <div class="brand">🦊 Kündigungs<span>Fuchs</span></div>
+        <div style="font-size:0.8rem; font-weight:600; color:var(--text-sub)">DE</div>
+    </header>
+    <div class="progress-container">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <!-- 主体内容 (步骤) -->
+    <main>
+        <!-- STEP 1: 类别选择 -->
+        <div class="step-container active" id="step1">
+            <h2>Was möchtest du kündigen?</h2>
+            <p class="subtitle">Wähle eine Kategorie (请选择要解约的类型)</p>
+            
+            <div class="grid-select">
+                <div class="option-card" onclick="selectCategory('fitness', this)">
+                    <span class="icon">💪</span>
+                    <span class="label">Fitnessstudio</span>
+                </div>
+                <div class="option-card" onclick="selectCategory('mobile', this)">
+                    <span class="icon">📱</span>
+                    <span class="label">Mobilfunk</span>
+                </div>
+                <div class="option-card" onclick="selectCategory('internet', this)">
+                    <span class="icon">🌐</span>
+                    <span class="label">Internet / DSL</span>
+                </div>
+                <div class="option-card" onclick="selectCategory('insurance', this)">
+                    <span class="icon">🛡️</span>
+                    <span class="label">Versicherung</span>
+                </div>
+                <div class="option-card" onclick="selectCategory('work', this)">
+                    <span class="icon">💼</span>
+                    <span class="label">Arbeit</span>
+                </div>
+                <div class="option-card" onclick="selectCategory('other', this)">
+                    <span class="icon">📄</span>
+                    <span class="label">Sonstiges</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 2: 填写信息 -->
+        <div class="step-container" id="step2">
+            <h2>Deine Daten</h2>
+            <p class="subtitle">Wer bist du? (你的个人信息)</p>
+            
+            <div class="input-group fade-in" style="animation-delay: 0.1s;">
+                <label>Vor- und Nachname</label>
+                <input type="text" id="userName" placeholder="Max Mustermann">
+            </div>
+            <div class="input-group fade-in" style="animation-delay: 0.2s;">
+                <label>Deine Adresse</label>
+                <input type="text" id="userAddress" placeholder="Musterstraße 1, 10115 Berlin">
+            </div>
+            
+            <h3 style="margin-top:30px;">Empfänger (合同方)</h3>
+            
+            <div class="input-group fade-in" style="animation-delay: 0.3s;">
+                <label>Anbieter auswählen (自动填充地址)</label>
+                <select id="providerSelect" onchange="autoFill()">
+                    <option value="">-- Wählen oder leer lassen --</option>
+                    <option value="mcfit">McFit (RSG Group)</option>
+                    <option value="fitx">FitX</option>
+                    <option value="vodafone">Vodafone</option>
+                    <option value="telekom">Telekom</option>
+                    <option value="o2">O2 (Telefónica)</option>
+                    <option value="netflix">Netflix</option>
+                </select>
+            </div>
+            <div class="input-group fade-in" style="animation-delay: 0.4s;">
+                <label>Anschrift des Anbieters</label>
+                <textarea id="providerAddress" rows="3" placeholder="Firmenname&#10;Straße&#10;PLZ Stadt"></textarea>
+            </div>
+            <div class="input-group fade-in" style="animation-delay: 0.5s;">
+                <label>Kundennummer / Vertrags-Nr.</label>
+                <input type="text" id="contractId" placeholder="Wichtig!">
+            </div>
+        </div>
+
+        <!-- STEP 3: 签名 -->
+        <div class="step-container" id="step3">
+            <h2>Unterschrift</h2>
+            <p class="subtitle">Unterschreibe hier mit dem Finger (在此签名)</p>
+            
+            <div class="sig-wrapper fade-in">
+                <div class="sig-hint">Hier unterschreiben</div>
+                <canvas id="sigCanvas"></canvas>
+                <div class="clear-btn" onclick="clearSig()">Löschen 🧹</div>
+            </div>
+            
+            <div style="margin-top: 20px; font-size: 0.85rem; color: var(--text-sub); background: #fff; padding: 10px; border-radius: 8px;">
+                ℹ️ <b>Hinweis:</b> Deine Unterschrift wird lokal auf deinem Gerät verarbeitet und in das PDF eingefügt. (签名只在本地处理，安全隐私)
+            </div>
+        </div>
+
+        <!-- STEP 4: 完成 -->
+        <div class="step-container" id="step4" style="text-align: center; padding-top: 40px;">
+            <div style="font-size: 4rem; margin-bottom: 10px;">🎉</div>
+            <h2>Fertig!</h2>
+            <p class="subtitle">Dein Kündigungsschreiben ist bereit.</p>
+            
+            <div class="option-card fade-in" onclick="generatePDF()" style="margin-bottom: 15px; background: #EFF6FF; border-color: var(--primary);">
+                <span class="icon">🖨️</span>
+                <span class="label" style="font-size: 1.1rem; color: var(--primary);">Als PDF speichern / Drucken</span>
+                <div style="font-size: 0.8rem; color: var(--text-sub); margin-top:5px;">Öffnet den Druckdialog. Wähle "Als PDF speichern".</div>
+            </div>
+
+            <div class="option-card fade-in" onclick="sendMail()" style="animation-delay: 0.1s;">
+                <span class="icon">📧</span>
+                <span class="label">Per E-Mail senden</span>
+                <div style="font-size: 0.8rem; color: var(--text-sub); margin-top:5px;">Öffnet deine Mail-App.</div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部按钮栏 -->
+    <div class="bottom-nav">
+        <button class="btn btn-ghost" id="btnBack" onclick="prevStep()" style="display:none;">Zurück</button>
+        <button class="btn btn-primary" id="btnNext" onclick="nextStep()">Weiter</button>
+    </div>
+
+    <!-- 隐藏的打印模板 (DIN 5008) -->
+    <div id="print-content"></div>
+
+    <script>
+        // --- 1. 状态管理 ---
+        let currentStep = 1;
+        const totalSteps = 4;
+        let selectedCategory = '';
+        
+        // --- 2. 数据 ---
+        const providers = {
+            'mcfit': "RSG Group GmbH\nTannenberg 4\n96132 Schlüsselfeld",
+            'fitx': "FitX Deutschland GmbH\nRuhrallee 165\n45136 Essen",
+            'vodafone': "Vodafone GmbH\nKundenservice\n40875 Ratingen",
+            'telekom': "Telekom Deutschland GmbH\nLandgrabenweg 151\n53227 Bonn",
+            'o2': "Telefónica Germany GmbH & Co. OHG\n90345 Nürnberg",
+            'netflix': "Netflix International B.V.\nKarperstraat 84\n1075 KZ Amsterdam"
+        };
+
+        // --- 3. 导航逻辑 (Wizard) ---
+        function updateUI() {
+            // 切换步骤显示
+            for(let i=1; i<=totalSteps; i++) {
+                const el = document.getElementById(`step${i}`);
+                if(i === currentStep) {
+                    el.classList.add('active');
+                    el.classList.remove('prev');
+                } else if (i < currentStep) {
+                    el.classList.remove('active');
+                    el.classList.add('prev');
+                } else {
+                    el.classList.remove('active');
+                    el.classList.remove('prev');
+                }
+            }
+
+            // 进度条
+            document.getElementById('progressBar').style.width = `${(currentStep/totalSteps)*100}%`;
+
+            // 按钮状态
+            const btnBack = document.getElementById('btnBack');
+            const btnNext = document.getElementById('btnNext');
+
+            if(currentStep === 1) btnBack.style.display = 'none';
+            else btnBack.style.display = 'block';
+
+            if(currentStep === totalSteps) btnNext.style.display = 'none';
+            else {
+                btnNext.style.display = 'block';
+                btnNext.innerText = currentStep === 3 ? 'Fertigstellen ✨' : 'Weiter';
+            }
+        }
+
+        function nextStep() {
+            if(currentStep < totalSteps) {
+                // 简单校验
+                if(currentStep === 1 && !selectedCategory) {
+                    alert("Bitte wähle eine Kategorie. (请先选择类型)");
+                    return;
+                }
+                if(currentStep === 2) {
+                    const name = document.getElementById('userName').value;
+                    if(!name) {
+                        alert("Bitte gib deinen Namen ein. (请输入名字)");
+                        return;
+                    }
+                }
+                currentStep++;
+                updateUI();
+            }
+        }
+
+        function prevStep() {
+            if(currentStep > 1) {
+                currentStep--;
+                updateUI();
+            }
+        }
+
+        function selectCategory(cat, el) {
+            selectedCategory = cat;
+            // 移除所有高亮
+            document.querySelectorAll('.option-card').forEach(c => c.classList.remove('selected'));
+            // 添加高亮
+            el.classList.add('selected');
+            // 自动下一步体验更好
+            setTimeout(() => nextStep(), 300);
+        }
+
+        function autoFill() {
+            const key = document.getElementById('providerSelect').value;
+            if(providers[key]) {
+                document.getElementById('providerAddress').value = providers[key];
+            }
+        }
+
+        // --- 4. 签名板逻辑 (Canvas) ---
+        const canvas = document.getElementById('sigCanvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+
+        function resizeCanvas() {
+            const ratio = Math.max(window.devicePixelRatio || 1, 1);
+            canvas.width = canvas.offsetWidth * ratio;
+            canvas.height = canvas.offsetHeight * ratio;
+            ctx.scale(ratio, ratio);
+        }
+        
+        // 初始化画布
+        setTimeout(resizeCanvas, 500); // 等待动画结束
+        window.addEventListener('resize', resizeCanvas);
+
+        // 绘图事件
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+            const y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+            return {x, y};
+        }
+
+        ['mousedown', 'touchstart'].forEach(ev => 
+            canvas.addEventListener(ev, e => {
+                isDrawing = true;
+                const {x, y} = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineWidth = 3;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = '#000';
+                e.preventDefault(); // 防止滚动
+            }, {passive: false})
+        );
+
+        ['mousemove', 'touchmove'].forEach(ev => 
+            canvas.addEventListener(ev, e => {
+                if(!isDrawing) return;
+                const {x, y} = getPos(e);
+                ctx.lineTo(x, y);
+                ctx.stroke();
+                e.preventDefault();
+            }, {passive: false})
+        );
+
+        ['mouseup', 'touchend'].forEach(ev => 
+            canvas.addEventListener(ev, () => isDrawing = false)
+        );
+
+        function clearSig() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // --- 5. 生成与导出 ---
+        function getLetterHTML() {
+            const name = document.getElementById('userName').value || "Max Mustermann";
+            const address = document.getElementById('userAddress').value || "Musterstraße 1";
+            const pAddress = document.getElementById('providerAddress').value || "Firma";
+            const cid = document.getElementById('contractId').value || "---";
+            const date = new Date().toLocaleDateString('de-DE');
+            const sigData = canvas.toDataURL();
+
+            return `
+                <div style="margin-bottom:40px; font-size:12px; text-decoration:underline;">${name}, ${address}</div>
+                <div style="margin-bottom:50px;"><b>${pAddress.replace(/\n/g, '<br>')}</b></div>
+                <div style="text-align:right; margin-bottom:20px;">${date}</div>
+                <div style="font-weight:bold; margin-bottom:20px;">Kündigung meines Vertrags<br>Vertragsnummer: ${cid}</div>
+                <p>Sehr geehrte Damen und Herren,</p>
+                <p>hiermit kündige ich meinen oben genannten Vertrag fristgerecht zum nächstmöglichen Termin.</p>
+                <p>Bitte senden Sie mir eine schriftliche Bestätigung der Kündigung unter Angabe des Beendigungszeitpunktes zu.</p>
+                <p>Einer Nutzung meiner Daten zu Werbezwecken widerspreche ich hiermit ausdrücklich.</p>
+                <p>Mit freundlichen Grüßen</p>
+                <img src="${sigData}" style="width:150px; margin:10px 0;">
+                <div>${name}</div>
+            `;
+        }
+
+        function generatePDF() {
+            document.getElementById('print-content').innerHTML = getLetterHTML();
+            window.print();
+        }
+
+        function sendMail() {
+            const cid = document.getElementById('contractId').value;
+            const subject = `Kündigung Vertrag ${cid}`;
+            const body = `Sehr geehrte Damen und Herren,\n\nhiermit kündige ich meinen Vertrag (${cid}) fristgerecht.\n\nMit freundlichen Grüßen`;
+            window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        }
+
+        // 初始化
+        updateUI();
+
+    </script>
+</body>
+</html>
